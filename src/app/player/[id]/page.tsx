@@ -1,8 +1,8 @@
 "use client";
 
-import { useSession } from "next-auth/react";
-import { useRouter, useParams } from "next/navigation";
-import { useEffect } from "react";
+import { useParams } from "next/navigation";
+import { useRequireAuth } from "@/hooks/useRequireAuth";
+import { Skeleton } from "@/components/ui/skeleton";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -51,8 +51,8 @@ interface PlayerResponse {
   setsLost: number;
 }
 
-async function fetchPlayer(id: string): Promise<PlayerResponse> {
-  const res = await fetch(`/api/players/${id}`);
+async function fetchPlayer(id: string, signal?: AbortSignal): Promise<PlayerResponse> {
+  const res = await fetch(`/api/players/${id}`, { signal });
   if (!res.ok) throw new Error("Failed to fetch player");
   return res.json();
 }
@@ -81,21 +81,16 @@ function StatCard({
 }
 
 export default function PlayerProfilePage() {
-  const { data: session, status } = useSession();
-  const router = useRouter();
+  const { session, status } = useRequireAuth();
   const params = useParams();
   const playerId = params.id as string;
 
   const { data, isLoading, error } = useQuery<PlayerResponse>({
     queryKey: ["player", playerId],
-    queryFn: () => fetchPlayer(playerId),
+    queryFn: ({ signal }) => fetchPlayer(playerId, signal),
   });
 
-  useEffect(() => {
-    if (status === "unauthenticated") router.push("/auth/login");
-  }, [status, router]);
-
-  if (status === "loading" || isLoading) {
+  if (status === "loading") {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
         <FontAwesomeIcon icon={faSpinner} className="h-8 w-8 animate-spin text-tennis-600" />
@@ -104,6 +99,27 @@ export default function PlayerProfilePage() {
   }
 
   if (!session) return null;
+
+  if (isLoading) {
+    return (
+      <div className="min-h-[calc(100vh-60px)] bg-gray-50 px-4 py-8 dark:bg-[#050f0a] sm:px-6">
+        <div className="mx-auto max-w-3xl space-y-8">
+          <Skeleton className="h-4 w-24" />
+          <div className="space-y-3">
+            <Skeleton className="h-14 w-14 rounded-2xl" />
+            <Skeleton className="h-8 w-48" />
+            <Skeleton className="h-4 w-24" />
+          </div>
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+            {[...Array(6)].map((_, i) => <Skeleton key={i} className="h-24 rounded-2xl" />)}
+          </div>
+          <div className="space-y-2">
+            {[1, 2, 3].map((i) => <Skeleton key={i} className="h-16 rounded-xl" />)}
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (error || !data) {
     return (

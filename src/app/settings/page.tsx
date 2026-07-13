@@ -1,8 +1,8 @@
 "use client";
 
-import { useSession, signOut } from "next-auth/react";
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { signOut } from "next-auth/react";
+import { useState, useEffect } from "react";
+import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -18,8 +18,7 @@ import { faSpinner, faUser, faLock, faTriangleExclamation } from "@fortawesome/f
 import { toast } from "sonner";
 
 export default function SettingsPage() {
-  const { data: session, status, update } = useSession();
-  const router = useRouter();
+  const { session, status, update } = useRequireAuth();
 
   const [profileName, setProfileName] = useState("");
   const [profileSurname, setProfileSurname] = useState("");
@@ -33,10 +32,6 @@ export default function SettingsPage() {
   const [showDeleteDialog, setShowDeleteDialog] = useState(false);
   const [deleteConfirm, setDeleteConfirm] = useState("");
   const [deleteLoading, setDeleteLoading] = useState(false);
-
-  useEffect(() => {
-    if (status === "unauthenticated") router.push("/auth/login");
-  }, [status, router]);
 
   useEffect(() => {
     if (session?.user?.name) {

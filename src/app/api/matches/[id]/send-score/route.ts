@@ -3,6 +3,7 @@ import { auth } from "@/lib/auth";
 import { connectToDatabase } from "@/lib/mongodb";
 import Match from "@/models/Match";
 import { resend } from "@/lib/resend";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 interface SetSummary {
   setNumber: number;
@@ -116,6 +117,10 @@ export async function POST(
     const session = await auth();
     if (!session?.user?.id) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    if (!checkRateLimit(`send-score:${session.user.id}:${params.id}`, 3, 10 * 60 * 1000)) {
+      return NextResponse.json({ error: "Too many requests. Try again later." }, { status: 429 });
     }
 
     const { opponentEmail } = await request.json();

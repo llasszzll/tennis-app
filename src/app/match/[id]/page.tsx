@@ -1,8 +1,7 @@
 "use client";
 
-import { useSession } from "next-auth/react";
-import { useRouter, useParams } from "next/navigation";
-import { useEffect } from "react";
+import { useParams } from "next/navigation";
+import { useRequireAuth } from "@/hooks/useRequireAuth";
 import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
@@ -51,8 +50,8 @@ interface MatchDetail {
   config: { bestOf: number; gamesPerSet: number };
 }
 
-async function fetchMatch(id: string): Promise<MatchDetail> {
-  const res = await fetch(`/api/matches/${id}`);
+async function fetchMatch(id: string, signal?: AbortSignal): Promise<MatchDetail> {
+  const res = await fetch(`/api/matches/${id}`, { signal });
   if (!res.ok) throw new Error("Failed to fetch match");
   const data = await res.json();
   return data.match;
@@ -76,19 +75,14 @@ function StatPill({
 }
 
 export default function MatchDetailPage() {
-  const { data: session, status } = useSession();
-  const router = useRouter();
+  const { session, status } = useRequireAuth();
   const params = useParams();
   const matchId = params.id as string;
 
   const { data: match, isLoading, error } = useQuery<MatchDetail>({
     queryKey: ["match-detail", matchId],
-    queryFn: () => fetchMatch(matchId),
+    queryFn: ({ signal }) => fetchMatch(matchId, signal),
   });
-
-  useEffect(() => {
-    if (status === "unauthenticated") router.push("/auth/login");
-  }, [status, router]);
 
   if (status === "loading" || isLoading) {
     return (

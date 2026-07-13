@@ -1,9 +1,8 @@
 "use client";
 
-import { useSession } from "next-auth/react";
-import { useRouter } from "next/navigation";
 import { useParams } from "next/navigation";
-import { useEffect, useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
+import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { TennisBall } from "@/components/icons/TennisBall";
 import { Button } from "@/components/ui/button";
 import { getPointDisplayName } from "@/types/tennis";
@@ -62,8 +61,8 @@ interface MatchData {
   status: string;
 }
 
-async function fetchMatch(id: string): Promise<MatchData> {
-  const res = await fetch(`/api/matches/${id}`);
+async function fetchMatch(id: string, signal?: AbortSignal): Promise<MatchData> {
+  const res = await fetch(`/api/matches/${id}`, { signal });
   if (!res.ok) throw new Error("Failed to fetch match");
   const data = await res.json();
   return data.match;
@@ -107,8 +106,7 @@ function PointPips({ count }: { count: number }) {
 }
 
 export default function LiveMatchPage() {
-  const { data: session, status } = useSession();
-  const router = useRouter();
+  const { session, status } = useRequireAuth();
   const params = useParams();
   const matchId = params.id as string;
   const queryClient = useQueryClient();
@@ -116,28 +114,33 @@ export default function LiveMatchPage() {
 
   const { data: match, isLoading, error } = useQuery<MatchData>({
     queryKey: ["match", matchId],
-    queryFn: () => fetchMatch(matchId),
+    queryFn: ({ signal }) => fetchMatch(matchId, signal),
     refetchInterval: 5000,
   });
 
   const pointMutation = useMutation<
     MatchData,
     Error,
-    { winnerId: string; isDoubleFault?: boolean }
+    { winnerId: string; isDoubleFault?: boolean },
+    { previous: MatchData | undefined }
   >({
     mutationFn: ({ winnerId, isDoubleFault = false }) =>
       scorePoint(matchId, winnerId, isDoubleFault),
+    onMutate: async () => {
+      await queryClient.cancelQueries({ queryKey: ["match", matchId] });
+      const previous = queryClient.getQueryData<MatchData>(["match", matchId]);
+      return { previous };
+    },
     onSuccess: (updatedMatch) => {
       queryClient.setQueryData(["match", matchId], updatedMatch);
     },
-    onError: (err: Error) => {
+    onError: (err: Error, _vars, context) => {
+      if (context?.previous) {
+        queryClient.setQueryData(["match", matchId], context.previous);
+      }
       toast.error(err.message);
     },
   });
-
-  useEffect(() => {
-    if (status === "unauthenticated") router.push("/auth/login");
-  }, [status, router]);
 
   const hasShownModal = useRef(false);
   useEffect(() => {

@@ -1,8 +1,8 @@
 "use client";
 
-import { useSession } from "next-auth/react";
-import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { useRequireAuth } from "@/hooks/useRequireAuth";
+import { Skeleton } from "@/components/ui/skeleton";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { TennisBall } from "@/components/icons/TennisBall";
@@ -50,8 +50,8 @@ interface MatchSummary {
   config: { bestOf: number; gamesPerSet: number };
 }
 
-async function fetchMatches(): Promise<MatchSummary[]> {
-  const res = await fetch("/api/matches");
+async function fetchMatches(signal?: AbortSignal): Promise<MatchSummary[]> {
+  const res = await fetch("/api/matches", { signal });
   if (!res.ok) throw new Error("Failed to fetch matches");
   const data = await res.json();
   return data.matches ?? [];
@@ -172,19 +172,14 @@ function MatchCard({ match }: { match: MatchSummary }) {
 }
 
 export default function DashboardPage() {
-  const { data: session, status } = useSession();
-  const router = useRouter();
+  const { session, status } = useRequireAuth();
   const [filter, setFilter] = useState<"all" | "won" | "lost">("all");
   const [showInvite, setShowInvite] = useState(false);
 
   const { data: matches = [], isLoading: matchesLoading } = useQuery<MatchSummary[]>({
     queryKey: ["dashboard-matches"],
-    queryFn: fetchMatches,
+    queryFn: ({ signal }) => fetchMatches(signal),
   });
-
-  useEffect(() => {
-    if (status === "unauthenticated") router.push("/auth/login");
-  }, [status, router]);
 
   if (status === "loading") {
     return (
@@ -384,7 +379,14 @@ export default function DashboardPage() {
           {matchesLoading ? (
             <div className="space-y-3">
               {[1, 2, 3].map((i) => (
-                <div key={i} className="h-20 animate-pulse rounded-xl bg-gray-100 dark:bg-gray-800" />
+                <div key={i} className="flex items-center gap-4 rounded-xl border border-gray-100 bg-white p-4 dark:border-gray-800 dark:bg-gray-900">
+                  <Skeleton className="h-10 w-10 shrink-0 rounded-xl" />
+                  <div className="flex-1 space-y-2">
+                    <Skeleton className="h-4 w-40" />
+                    <Skeleton className="h-3 w-24" />
+                  </div>
+                  <Skeleton className="h-8 w-12 rounded-lg" />
+                </div>
               ))}
             </div>
           ) : displayedMatches.length > 0 ? (

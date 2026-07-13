@@ -1,8 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { useSession } from "next-auth/react";
 import { useRouter } from "next/navigation";
+import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { motion, AnimatePresence } from "framer-motion";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -94,7 +94,7 @@ function FormatCard({
 }
 
 export default function NewMatchPage() {
-  const { status } = useSession();
+  const { status } = useRequireAuth();
   const router = useRouter();
 
   const [step, setStep] = useState<Step>("players");
@@ -104,17 +104,12 @@ export default function NewMatchPage() {
   const [bestOf, setBestOf] = useState("3");
   const [gamesPerSet, setGamesPerSet] = useState("6");
 
-  if (status === "loading") {
+  if (status === "loading" || status === "unauthenticated") {
     return (
       <div className="flex min-h-[60vh] items-center justify-center">
         <div className="h-8 w-8 animate-spin rounded-full border-4 border-tennis-100 border-t-tennis-600" />
       </div>
     );
-  }
-
-  if (status === "unauthenticated") {
-    router.push("/auth/login");
-    return null;
   }
 
   function handlePlayerChange(index: number, value: string) {

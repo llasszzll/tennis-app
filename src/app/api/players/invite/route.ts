@@ -5,12 +5,17 @@ import { connectToDatabase } from "@/lib/mongodb";
 import Player from "@/models/Player";
 import User from "@/models/User";
 import { resend } from "@/lib/resend";
+import { checkRateLimit } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
   try {
     const session = await auth();
     if (!session?.user?.id) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+    }
+
+    if (!checkRateLimit(`invite:${session.user.id}`, 5, 60 * 60 * 1000)) {
+      return NextResponse.json({ error: "Too many invites. Try again later." }, { status: 429 });
     }
 
     const { opponentName, opponentEmail } = await request.json();
