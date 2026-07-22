@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useSession, signOut } from "next-auth/react";
 import { usePathname } from "next/navigation";
 import { Button } from "@/components/ui/button";
-import { TennisBall } from "@/components/icons/TennisBall";
+import { TennisScoreLogo } from "@/components/TennisScoreLogo";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import {
   faGauge,
@@ -14,12 +14,23 @@ import {
   faCirclePlus,
   faChevronDown,
   faGear,
+  faShield,
 } from "@fortawesome/free-solid-svg-icons";
 import { useState, useRef, useEffect } from "react";
 
+interface MyClub { _id: string; name: string; subscriptionStatus: string; }
+
 function UserMenu({ name }: { name: string }) {
   const [open, setOpen] = useState(false);
+  const [myClub, setMyClub] = useState<MyClub | null>(null);
   const ref = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    fetch("/api/me/clubs")
+      .then((r) => r.json())
+      .then((d) => setMyClub(d.clubs?.[0] ?? null))
+      .catch(() => {});
+  }, []);
 
   useEffect(() => {
     function handleClick(e: MouseEvent) {
@@ -58,6 +69,25 @@ function UserMenu({ name }: { name: string }) {
             <p className="mt-0.5 truncate text-sm font-semibold text-gray-800 dark:text-gray-200">{name}</p>
           </div>
           <div className="py-1">
+            {myClub ? (
+              <Link
+                href={`/club/${myClub._id}/dashboard`}
+                onClick={() => setOpen(false)}
+                className="flex items-center gap-2 px-4 py-2 text-sm text-gray-600 transition-colors hover:bg-gray-50 hover:text-tennis-600 dark:text-gray-300 dark:hover:bg-gray-800"
+              >
+                <FontAwesomeIcon icon={faShield} className="h-4 w-4 text-tennis-500" />
+                <span className="truncate max-w-[120px]">{myClub.name}</span>
+              </Link>
+            ) : (
+              <Link
+                href="/club/new"
+                onClick={() => setOpen(false)}
+                className="flex items-center gap-2 px-4 py-2 text-sm text-gray-600 transition-colors hover:bg-gray-50 hover:text-tennis-600 dark:text-gray-300 dark:hover:bg-gray-800"
+              >
+                <FontAwesomeIcon icon={faShield} className="h-4 w-4" />
+                Create Club
+              </Link>
+            )}
             <Link
               href="/dashboard"
               onClick={() => setOpen(false)}
@@ -103,10 +133,7 @@ export function Navbar() {
           href="/"
           className="flex items-center gap-2.5 text-lg font-black tracking-tight text-gray-900 transition-opacity hover:opacity-80 dark:text-white"
         >
-          <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-tennis-600 text-white">
-            <TennisBall className="h-5 w-5" />
-          </div>
-          <span>Tennis<span className="text-tennis-600">Score</span></span>
+          <TennisScoreLogo variant="compact" />
         </Link>
 
         {/* Right side */}

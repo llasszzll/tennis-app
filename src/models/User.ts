@@ -6,6 +6,7 @@ export interface IUser extends Document {
   password: string;
   name: string;
   surname: string;
+  username?: string;
   playerRef?: mongoose.Types.ObjectId;
   createdAt: Date;
   updatedAt: Date;
@@ -35,6 +36,14 @@ const UserSchema = new Schema<IUser>(
       type: String,
       required: true,
       trim: true,
+    },
+    username: {
+      type: String,
+      unique: true,
+      sparse: true,
+      lowercase: true,
+      trim: true,
+      match: /^[a-z0-9_]{3,20}$/,
     },
     playerRef: {
       type: Schema.Types.ObjectId,

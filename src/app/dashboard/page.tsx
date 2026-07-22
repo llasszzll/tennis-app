@@ -1,6 +1,7 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { useRequireAuth } from "@/hooks/useRequireAuth";
 import { Skeleton } from "@/components/ui/skeleton";
 import Link from "next/link";
@@ -17,6 +18,10 @@ import {
   faChevronRight,
   faBolt,
   faUserPlus,
+  faShield,
+  faArrowRight,
+  faCheckDouble,
+  faHashtag,
 } from "@fortawesome/free-solid-svg-icons";
 import { useQuery } from "@tanstack/react-query";
 import { InviteModal } from "@/components/InviteModal";
@@ -29,6 +34,17 @@ import {
   ResponsiveContainer,
   Legend,
 } from "recharts";
+
+interface PendingConfirmation {
+  _id: string;
+  mySide: "team1" | "team2";
+  team1: { _id: string; name: string } | string;
+  team2: { _id: string; name: string } | string;
+  team1GamesWon: number;
+  team2GamesWon: number;
+  gameType?: string;
+  tournament: { _id: string; name: string; club: string } | string;
+}
 
 interface MatchSummary {
   _id: string;
@@ -173,13 +189,33 @@ function MatchCard({ match }: { match: MatchSummary }) {
 
 export default function DashboardPage() {
   const { session, status } = useRequireAuth();
+  const router = useRouter();
   const [filter, setFilter] = useState<"all" | "won" | "lost">("all");
   const [showInvite, setShowInvite] = useState(false);
+  const [pendingConfirmations, setPendingConfirmations] = useState<PendingConfirmation[]>([]);
+  const [myClub, setMyClub] = useState<{ _id: string; name: string } | null>(null);
+  const [matchIdInput, setMatchIdInput] = useState("");
+  const [matchIdError, setMatchIdError] = useState("");
+  const [matchIdLoading, setMatchIdLoading] = useState(false);
 
   const { data: matches = [], isLoading: matchesLoading } = useQuery<MatchSummary[]>({
     queryKey: ["dashboard-matches"],
     queryFn: ({ signal }) => fetchMatches(signal),
   });
+
+  useEffect(() => {
+    fetch("/api/me/pending-confirmations")
+      .then((r) => r.json())
+      .then((d) => setPendingConfirmations(d.matches ?? []))
+      .catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    fetch("/api/me/clubs")
+      .then((r) => r.json())
+      .then((d) => setMyClub(d.clubs?.[0] ?? null))
+      .catch(() => {});
+  }, []);
 
   if (status === "loading") {
     return (
@@ -190,6 +226,26 @@ export default function DashboardPage() {
   }
 
   if (!session) return null;
+
+  async function handleMatchIdJoin(e: React.FormEvent) {
+    e.preventDefault();
+    const id = matchIdInput.trim();
+    if (!id) return;
+    setMatchIdLoading(true);
+    setMatchIdError("");
+    try {
+      const res = await fetch(`/api/matches/${id}`);
+      if (!res.ok) {
+        setMatchIdError("Match not found. Check the ID and try again.");
+        return;
+      }
+      router.push(`/match/live/${id}`);
+    } catch {
+      setMatchIdError("Something went wrong. Please try again.");
+    } finally {
+      setMatchIdLoading(false);
+    }
+  }
 
   const completedMatches = matches.filter((m) => m.status === "completed");
   const inProgressMatches = matches.filter((m) => m.status === "in_progress");
@@ -274,6 +330,76 @@ export default function DashboardPage() {
           </div>
         </div>
 
+        {/* Match ID entry — join a match shared by another player */}
+        <div className="rounded-2xl border border-gray-100 bg-white p-5 shadow-sm dark:border-gray-800 dark:bg-gray-900">
+          <div className="mb-3 flex items-center gap-2">
+            <FontAwesomeIcon icon={faHashtag} className="h-4 w-4 text-tennis-500" />
+            <h2 className="text-sm font-bold text-gray-900 dark:text-white">Join a Match</h2>
+            <span className="text-xs text-gray-400">Enter a match ID shared with you to score it</span>
+          </div>
+          <form onSubmit={handleMatchIdJoin} className="flex items-center gap-2">
+            <input
+              className="flex-1 rounded-xl border border-gray-200 bg-gray-50 px-3 py-2 text-sm font-mono text-gray-900 placeholder-gray-400 focus:border-tennis-400 focus:outline-none dark:border-gray-700 dark:bg-gray-800 dark:text-white"
+              placeholder="Paste match ID here…"
+              value={matchIdInput}
+              onChange={(e) => { setMatchIdInput(e.target.value); setMatchIdError(""); }}
+              spellCheck={false}
+              autoCorrect="off"
+              autoCapitalize="off"
+            />
+            <Button
+              type="submit"
+              disabled={matchIdLoading || !matchIdInput.trim()}
+              className="shrink-0 gap-1.5 rounded-xl bg-tennis-600 px-4 text-sm font-semibold text-white hover:bg-tennis-700 disabled:opacity-50"
+            >
+              {matchIdLoading ? (
+                <span className="h-4 w-4 animate-spin rounded-full border-2 border-white border-t-transparent" />
+              ) : (
+                <>
+                  <FontAwesomeIcon icon={faArrowRight} className="h-3.5 w-3.5" />
+                  Go
+                </>
+              )}
+            </Button>
+          </form>
+          {matchIdError && <p className="mt-2 text-xs text-red-500">{matchIdError}</p>}
+        </div>
+
+        {/* Pending tournament confirmations */}
+        {pendingConfirmations.length > 0 && (
+          <div>
+            <h2 className="mb-3 text-xs font-semibold uppercase tracking-widest text-gray-400">Awaiting Your Confirmation</h2>
+            <div className="space-y-2">
+              {pendingConfirmations.map((pc) => {
+                const t1 = typeof pc.team1 === "object" ? pc.team1 : null;
+                const t2 = typeof pc.team2 === "object" ? pc.team2 : null;
+                const tourney = typeof pc.tournament === "object" ? pc.tournament : null;
+                const confirmUrl = tourney
+                  ? `/club/${tourney.club}/tournament/${tourney._id}/match/${pc._id}`
+                  : "#";
+                return (
+                  <Link key={pc._id} href={confirmUrl} className="group block">
+                    <div className="flex items-center gap-4 rounded-xl border-2 border-blue-200 bg-blue-50 p-4 transition-all hover:border-blue-400 hover:bg-blue-100 dark:border-blue-800 dark:bg-blue-950/40 dark:hover:bg-blue-950/60">
+                      <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-blue-600 text-white">
+                        <FontAwesomeIcon icon={faCheckDouble} className="h-5 w-5" />
+                      </div>
+                      <div className="flex-1">
+                        <p className="text-sm font-bold text-blue-900 dark:text-blue-200">
+                          {t1?.name ?? "Team 1"} <span className="font-black text-blue-600">{pc.team1GamesWon}–{pc.team2GamesWon}</span> {t2?.name ?? "Team 2"}
+                        </p>
+                        <p className="text-xs text-blue-600 dark:text-blue-400">
+                          {tourney?.name ?? "Tournament"} · Tap to confirm score as team lead
+                        </p>
+                      </div>
+                      <FontAwesomeIcon icon={faChevronRight} className="h-4 w-4 text-blue-400 transition-transform group-hover:translate-x-0.5" />
+                    </div>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        )}
+
         {/* In-progress matches banner */}
         {inProgressMatches.length > 0 && (
           <div>
@@ -334,6 +460,55 @@ export default function DashboardPage() {
             accent="bg-blue-500"
           />
         </div>
+
+        {/* Club CTA — dynamic: show club link if admin, otherwise show create-club prompt */}
+        {myClub ? (
+          <div className="grid grid-cols-2 gap-3">
+            <Link href={`/club/${myClub._id}/admin`} className="group">
+              <div className="flex items-center justify-between rounded-2xl border border-tennis-200 dark:border-tennis-800/50 bg-tennis-50 dark:bg-tennis-900/20 px-5 py-4 transition hover:border-tennis-400 hover:bg-tennis-100 dark:hover:bg-tennis-900/30">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-tennis-600 text-white">
+                    <FontAwesomeIcon icon={faShield} className="h-4 w-4" />
+                  </div>
+                  <div className="min-w-0">
+                    <p className="truncate text-sm font-bold text-gray-900 dark:text-white">{myClub.name}</p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400">Tournament Day</p>
+                  </div>
+                </div>
+                <FontAwesomeIcon icon={faArrowRight} className="h-4 w-4 shrink-0 text-tennis-500 transition-transform group-hover:translate-x-0.5" />
+              </div>
+            </Link>
+            <Link href={`/club/${myClub._id}/dashboard`} className="group">
+              <div className="flex items-center justify-between rounded-2xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-900 px-5 py-4 transition hover:border-tennis-300 hover:bg-gray-50 dark:hover:border-tennis-700">
+                <div className="flex items-center gap-3 min-w-0">
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gray-100 dark:bg-gray-800 text-gray-600 dark:text-gray-300">
+                    <FontAwesomeIcon icon={faShield} className="h-4 w-4" />
+                  </div>
+                  <div>
+                    <p className="text-sm font-bold text-gray-900 dark:text-white">Club Settings</p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400">Members &amp; tournaments</p>
+                  </div>
+                </div>
+                <FontAwesomeIcon icon={faArrowRight} className="h-4 w-4 shrink-0 text-gray-400 transition-transform group-hover:translate-x-0.5" />
+              </div>
+            </Link>
+          </div>
+        ) : (
+          <Link href="/club/new">
+            <div className="group flex items-center justify-between rounded-2xl border border-tennis-200 dark:border-tennis-800/50 bg-tennis-50 dark:bg-tennis-900/20 px-5 py-4 transition hover:border-tennis-400 hover:bg-tennis-100 dark:hover:bg-tennis-900/30">
+              <div className="flex items-center gap-3">
+                <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-tennis-600 text-white">
+                  <FontAwesomeIcon icon={faShield} className="h-4 w-4" />
+                </div>
+                <div>
+                  <p className="text-sm font-bold text-gray-900 dark:text-white">Manage a Tennis Club?</p>
+                  <p className="text-xs text-gray-500 dark:text-gray-400">Create a club — run tournaments, manage players</p>
+                </div>
+              </div>
+              <FontAwesomeIcon icon={faArrowRight} className="h-4 w-4 text-tennis-500 transition-transform group-hover:translate-x-0.5" />
+            </div>
+          </Link>
+        )}
 
         {/* Performance analytics */}
         {completedMatches.length > 1 && (

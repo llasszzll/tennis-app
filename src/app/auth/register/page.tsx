@@ -26,6 +26,7 @@ function RegisterForm() {
   const [form, setForm] = useState({
     name: "",
     surname: "",
+    username: "",
     email: "",
     password: "",
     confirmPassword: "",
@@ -42,6 +43,9 @@ function RegisterForm() {
     const errs: Record<string, string> = {};
     if (!form.name.trim()) errs.name = "First name is required";
     if (!form.surname.trim()) errs.surname = "Last name is required";
+    if (form.username && !/^[a-z0-9_]{3,20}$/.test(form.username.toLowerCase())) {
+      errs.username = "3–20 chars, letters/numbers/underscore only";
+    }
     if (!form.email.includes("@")) errs.email = "Enter a valid email";
     if (form.password.length < 6) errs.password = "Min. 6 characters";
     if (form.password !== form.confirmPassword) errs.confirmPassword = "Passwords don't match";
@@ -64,6 +68,7 @@ function RegisterForm() {
         body: JSON.stringify({
           name: form.name,
           surname: form.surname,
+          username: form.username.trim() || undefined,
           email: form.email,
           password: form.password,
           inviteToken,
@@ -132,6 +137,26 @@ function RegisterForm() {
             />
             {errors.surname && <p className="text-xs text-red-500">{errors.surname}</p>}
           </div>
+        </div>
+
+        <div className="space-y-1.5">
+          <Label htmlFor="username" className="text-sm font-medium text-gray-700 dark:text-gray-300">
+            Username <span className="font-normal text-gray-400">(optional)</span>
+          </Label>
+          <div className="relative">
+            <span className="absolute left-3 top-1/2 -translate-y-1/2 text-sm text-gray-400">@</span>
+            <input
+              id="username"
+              className="h-11 w-full rounded-lg border border-gray-200 bg-white pl-7 pr-4 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-tennis-500 dark:border-gray-700 dark:bg-gray-900 dark:text-white"
+              placeholder="yourhandle"
+              value={form.username}
+              onChange={handleChange}
+              autoComplete="username"
+              autoCapitalize="none"
+            />
+          </div>
+          {errors.username && <p className="text-xs text-red-500">{errors.username}</p>}
+          <p className="text-[11px] text-gray-400">Used to find you when adding players to teams.</p>
         </div>
 
         <div className="space-y-1.5">

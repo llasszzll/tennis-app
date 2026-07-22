@@ -4,7 +4,7 @@ import { auth } from "@/lib/auth";
 import { connectToDatabase } from "@/lib/mongodb";
 import Player from "@/models/Player";
 import User from "@/models/User";
-import { resend } from "@/lib/resend";
+import { sendPlayerInviteEmail } from "@/lib/email";
 import { checkRateLimit } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
@@ -54,40 +54,9 @@ export async function POST(request: Request) {
       inviteAccepted: false,
     });
 
-    const appUrl = process.env.NEXT_PUBLIC_APP_URL || "http://localhost:3000";
-    const inviteLink = `${appUrl}/auth/register?token=${token}`;
     const senderName = session.user.name ?? "A player";
 
-    if (!resend) {
-      console.log("[EMAIL MOCK] Invite email to:", opponentEmail, "link:", inviteLink);
-      return NextResponse.json({ success: true, mock: true });
-    }
-
-    await resend.emails.send({
-      from: "Tennis App <noreply@tennisapp.com>",
-      to: opponentEmail,
-      subject: `${senderName} invited you to TennisScore`,
-      html: `
-        <div style="font-family:sans-serif;max-width:520px;margin:24px auto">
-          <div style="background:#16a34a;padding:24px;border-radius:12px 12px 0 0;text-align:center">
-            <h1 style="color:white;margin:0;font-size:24px">You're invited!</h1>
-          </div>
-          <div style="background:white;border:1px solid #e5e5e5;border-top:none;padding:24px;border-radius:0 0 12px 12px">
-            <p style="color:#444;font-size:15px;margin:0 0 16px">
-              <strong>${senderName}</strong> has invited you to join <strong>TennisScore</strong> — real-time tennis match scoring and tracking.
-            </p>
-            <div style="text-align:center;margin:24px 0">
-              <a href="${inviteLink}" style="display:inline-block;background:#16a34a;color:white;padding:12px 28px;border-radius:8px;text-decoration:none;font-size:15px;font-weight:700">
-                Accept Invitation
-              </a>
-            </div>
-            <p style="color:#999;font-size:12px;margin:16px 0 0;text-align:center">
-              This link will expire once used. Sent via TennisScore.
-            </p>
-          </div>
-        </div>
-      `,
-    });
+    await sendPlayerInviteEmail({ to: opponentEmail, senderName, inviteToken: token });
 
     return NextResponse.json({ success: true });
   } catch (error) {

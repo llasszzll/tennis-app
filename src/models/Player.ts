@@ -7,6 +7,8 @@ export interface IPlayer extends Document {
   inviteEmail?: string;
   inviteAccepted: boolean;
   linkedPlayers: mongoose.Types.ObjectId[];
+  homeClub?: mongoose.Types.ObjectId;
+  gender?: "male" | "female";
   stats: {
     wins: number;
     losses: number;
@@ -48,6 +50,8 @@ const PlayerSchema = new Schema<IPlayer>(
         ref: "Player",
       },
     ],
+    homeClub: { type: Schema.Types.ObjectId, ref: "Club" },
+    gender: { type: String, enum: ["male", "female"] },
     stats: {
       wins: { type: Number, default: 0 },
       losses: { type: Number, default: 0 },

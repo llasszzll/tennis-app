@@ -9,7 +9,7 @@ import { getPointDisplayName } from "@/types/tennis";
 import { toast } from "sonner";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
-import { faSpinner, faArrowLeft, faGauge } from "@fortawesome/free-solid-svg-icons";
+import { faSpinner, faArrowLeft, faGauge, faCopy, faCheck } from "@fortawesome/free-solid-svg-icons";
 import { MatchCompleteModal } from "@/components/MatchCompleteModal";
 import Link from "next/link";
 
@@ -59,6 +59,8 @@ interface MatchData {
   currentServer: PopulatedPlayer | string;
   winner?: PopulatedPlayer | string;
   status: string;
+  scoredBy?: { _id: string; name: string } | string;
+  scorerLockedAt?: string;
 }
 
 async function fetchMatch(id: string, signal?: AbortSignal): Promise<MatchData> {
@@ -111,6 +113,16 @@ export default function LiveMatchPage() {
   const matchId = params.id as string;
   const queryClient = useQueryClient();
   const [showCompleteModal, setShowCompleteModal] = useState(false);
+  const [copied, setCopied] = useState(false);
+
+  function copyMatchUrl() {
+    if (typeof window !== "undefined") {
+      navigator.clipboard.writeText(window.location.href).then(() => {
+        setCopied(true);
+        setTimeout(() => setCopied(false), 2000);
+      });
+    }
+  }
 
   const { data: match, isLoading, error } = useQuery<MatchData>({
     queryKey: ["match", matchId],
@@ -210,6 +222,16 @@ export default function LiveMatchPage() {
 
   const completedSets = match.sets.filter((s) => s.winner != null);
 
+  const LOCK_MS = 90_000;
+  const currentUserId = session?.user?.id ?? "";
+  const activeScorerId = match.scoredBy ? resolveId(match.scoredBy as PopulatedPlayer | string) : null;
+  const activeScorerName = match.scoredBy && typeof match.scoredBy === "object"
+    ? (match.scoredBy as { _id: string; name: string }).name
+    : "Another user";
+  const lockAge = match.scorerLockedAt ? Date.now() - new Date(match.scorerLockedAt).getTime() : Infinity;
+  const lockActive = !!activeScorerId && activeScorerId !== currentUserId && lockAge < LOCK_MS;
+  const iAmScoring = !lockActive;
+
   return (
     <div className="min-h-[calc(100vh-60px)] bg-[#f5f5f0] px-4 py-6 dark:bg-[#050f0a] sm:px-6">
       <div className="mx-auto max-w-2xl">
@@ -233,11 +255,31 @@ export default function LiveMatchPage() {
                 Live
               </span>
             )}
-            <span className="text-[10px] font-mono text-gray-300 dark:text-gray-700">
-              #{matchId.slice(-6)}
-            </span>
+            <div className="flex flex-col items-end gap-0.5">
+              <button
+                onClick={copyMatchUrl}
+                title="Share this link so a bystander can track the score"
+                className="flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-3 py-1.5 text-xs font-semibold text-gray-500 hover:border-tennis-300 hover:text-tennis-600 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-400"
+              >
+                <FontAwesomeIcon icon={copied ? faCheck : faCopy} className="h-3.5 w-3.5" />
+                {copied ? "Copied!" : "Share to score"}
+              </button>
+              {!match.scoredBy && !isCompleted && (
+                <p className="text-[9px] text-gray-400 dark:text-gray-600">Give link to a bystander</p>
+              )}
+            </div>
           </div>
         </div>
+
+        {/* Active scorer lock banner */}
+        {lockActive && !isCompleted && (
+          <div className="mb-4 flex items-center gap-3 rounded-xl border border-amber-200 bg-amber-50 px-4 py-3 dark:border-amber-800/40 dark:bg-amber-950/30">
+            <span className="h-2 w-2 shrink-0 rounded-full bg-amber-500 animate-pulse" />
+            <p className="text-sm text-amber-700 dark:text-amber-400">
+              <strong>{activeScorerName}</strong> is scoring this match
+            </p>
+          </div>
+        )}
 
         {/* Main scoreboard */}
         <div className="mb-5 overflow-hidden rounded-2xl border-[3px] border-[#05060f] bg-[#00ffa0] shadow-[0.35rem_0.35rem_#05060f]">
@@ -355,7 +397,7 @@ export default function LiveMatchPage() {
           <div className="mb-5 space-y-3">
             <div className="grid grid-cols-2 gap-4">
               <button
-                disabled={pointMutation.isPending}
+                disabled={!iAmScoring || pointMutation.isPending}
                 onClick={() => pointMutation.mutate({ winnerId: team1Id })}
                 className="group relative flex h-24 flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border-[3px] border-[#05060f] bg-[#00ffa0] shadow-[0.3rem_0.3rem_#05060f] transition-all duration-100 active:translate-x-[0.2rem] active:translate-y-[0.2rem] active:shadow-none disabled:opacity-50 disabled:active:translate-x-0 disabled:active:translate-y-0"
               >
@@ -371,7 +413,7 @@ export default function LiveMatchPage() {
               </button>
 
               <button
-                disabled={pointMutation.isPending}
+                disabled={!iAmScoring || pointMutation.isPending}
                 onClick={() => pointMutation.mutate({ winnerId: team2Id })}
                 className="group relative flex h-24 flex-col items-center justify-center gap-2 overflow-hidden rounded-xl border-[3px] border-[#05060f] bg-white shadow-[0.3rem_0.3rem_#05060f] transition-all duration-100 active:translate-x-[0.2rem] active:translate-y-[0.2rem] active:shadow-none disabled:opacity-50 disabled:active:translate-x-0 disabled:active:translate-y-0"
               >
@@ -390,7 +432,7 @@ export default function LiveMatchPage() {
             {/* Double fault buttons */}
             <div className="grid grid-cols-2 gap-4">
               <button
-                disabled={pointMutation.isPending || serverId !== team1Id}
+                disabled={!iAmScoring || pointMutation.isPending || serverId !== team1Id}
                 onClick={() => pointMutation.mutate({ winnerId: team2Id, isDoubleFault: true })}
                 className="flex items-center justify-center gap-1.5 rounded-lg border-[2px] border-[#05060f]/30 bg-white py-2 text-xs font-bold text-[#05060f]/60 transition-all hover:border-[#05060f]/60 hover:text-[#05060f] disabled:cursor-not-allowed disabled:opacity-30"
               >
@@ -398,7 +440,7 @@ export default function LiveMatchPage() {
                 {team1Name} faulted
               </button>
               <button
-                disabled={pointMutation.isPending || serverId !== team2Id}
+                disabled={!iAmScoring || pointMutation.isPending || serverId !== team2Id}
                 onClick={() => pointMutation.mutate({ winnerId: team1Id, isDoubleFault: true })}
                 className="flex items-center justify-center gap-1.5 rounded-lg border-[2px] border-[#05060f]/30 bg-white py-2 text-xs font-bold text-[#05060f]/60 transition-all hover:border-[#05060f]/60 hover:text-[#05060f] disabled:cursor-not-allowed disabled:opacity-30"
               >

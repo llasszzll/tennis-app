@@ -46,6 +46,8 @@ export interface IMatch extends Document {
   winner?: mongoose.Types.ObjectId;
   status: "in_progress" | "completed" | "abandoned";
   createdBy: mongoose.Types.ObjectId;
+  scoredBy?: mongoose.Types.ObjectId;
+  scorerLockedAt?: Date;
   startTime: Date;
   endTime?: Date;
   createdAt: Date;
@@ -118,6 +120,8 @@ const MatchSchema = new Schema<IMatch>(
       default: "in_progress",
     },
     createdBy: { type: Schema.Types.ObjectId, ref: "User", required: true },
+    scoredBy: { type: Schema.Types.ObjectId, ref: "User" },
+    scorerLockedAt: { type: Date },
     startTime: { type: Date, default: Date.now },
     endTime: { type: Date },
   },

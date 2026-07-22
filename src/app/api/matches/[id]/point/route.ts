@@ -40,6 +40,17 @@ export async function POST(
       );
     }
 
+    const LOCK_MS = 90_000;
+    if (match.scoredBy && match.scoredBy.toString() !== session.user.id) {
+      const lockedAt = match.scorerLockedAt;
+      if (lockedAt && Date.now() - lockedAt.getTime() < LOCK_MS) {
+        return NextResponse.json(
+          { error: "Another scorer is currently active. Please wait." },
+          { status: 409 }
+        );
+      }
+    }
+
     const winnerSlot = match.players.find(
       (p) => p.player.toString() === winnerId
     );
@@ -188,6 +199,8 @@ export async function POST(
       match.currentServer = match.servingOrder[nextIdx];
     }
 
+    match.scoredBy = new mongoose.Types.ObjectId(session.user.id) as unknown as typeof match.scoredBy;
+    match.scorerLockedAt = new Date();
     match.markModified("sets");
     await match.save();
 

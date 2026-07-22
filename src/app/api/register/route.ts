@@ -3,6 +3,7 @@ import { connectToDatabase } from "@/lib/mongodb";
 import User from "@/models/User";
 import Player from "@/models/Player";
 import { checkRateLimit } from "@/lib/rate-limit";
+import { sendWelcomeEmail } from "@/lib/email";
 
 export async function POST(request: Request) {
   try {
@@ -11,13 +12,17 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Too many requests. Try again later." }, { status: 429 });
     }
 
-    const { email, password, name, surname, inviteToken } = await request.json();
+    const { email, password, name, surname, username, inviteToken } = await request.json();
 
     if (!email || !password || !name || !surname) {
       return NextResponse.json(
         { error: "Missing required fields" },
         { status: 400 }
       );
+    }
+
+    if (username && !/^[a-z0-9_]{3,20}$/.test(username.toLowerCase())) {
+      return NextResponse.json({ error: "Username must be 3–20 chars, letters/numbers/underscore only" }, { status: 400 });
     }
 
     if (password.length < 6) {
@@ -31,10 +36,14 @@ export async function POST(request: Request) {
 
     const existingUser = await User.findOne({ email });
     if (existingUser) {
-      return NextResponse.json(
-        { error: "Email already in use" },
-        { status: 409 }
-      );
+      return NextResponse.json({ error: "Email already in use" }, { status: 409 });
+    }
+
+    if (username) {
+      const existingUsername = await User.findOne({ username: username.toLowerCase() });
+      if (existingUsername) {
+        return NextResponse.json({ error: "Username already taken" }, { status: 409 });
+      }
     }
 
     const user = await User.create({
@@ -42,6 +51,7 @@ export async function POST(request: Request) {
       password,
       name,
       surname,
+      ...(username ? { username: username.toLowerCase() } : {}),
     });
 
     let playerRef = null;
@@ -67,6 +77,8 @@ export async function POST(request: Request) {
 
     user.playerRef = playerRef;
     await user.save();
+
+    sendWelcomeEmail({ to: email, name }).catch(() => {});
 
     return NextResponse.json(
       {
