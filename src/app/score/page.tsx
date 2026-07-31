@@ -1,14 +1,21 @@
 "use client";
 
-export const dynamic = "force-dynamic";
-
-import { useEffect, useState } from "react";
+import { Suspense, useEffect, useState } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import Link from "next/link";
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faSpinner } from "@fortawesome/free-solid-svg-icons";
 
-export default function ScorePage() {
+function LoadingSpinner() {
+  return (
+    <div className="flex min-h-screen flex-col items-center justify-center bg-[#050f0a]">
+      <FontAwesomeIcon icon={faSpinner} className="mb-4 h-10 w-10 animate-spin text-tennis-400" />
+      <p className="text-sm text-gray-400">Finding match…</p>
+    </div>
+  );
+}
+
+function ScoreRedirect() {
   const searchParams = useSearchParams();
   const router = useRouter();
   const playerId = searchParams.get("player");
@@ -43,10 +50,13 @@ export default function ScorePage() {
     );
   }
 
+  return <LoadingSpinner />;
+}
+
+export default function ScorePage() {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-[#050f0a]">
-      <FontAwesomeIcon icon={faSpinner} className="mb-4 h-10 w-10 animate-spin text-tennis-400" />
-      <p className="text-sm text-gray-400">Finding match…</p>
-    </div>
+    <Suspense fallback={<LoadingSpinner />}>
+      <ScoreRedirect />
+    </Suspense>
   );
 }
