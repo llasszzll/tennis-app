@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+
+export const dynamic = "force-dynamic";
 import { connectToDatabase } from "@/lib/mongodb";
 import { Club } from "@/models/Club";
 
@@ -11,7 +13,7 @@ export async function GET(
   try {
     await connectToDatabase();
     const club = await Club.findById(params.id)
-      .populate({ path: "members.player", select: "fullName inviteEmail" })
+      .populate({ path: "members.player", select: "fullName gender" })
       .lean();
 
     if (!club) return NextResponse.json({ error: "Club not found" }, { status: 404 });
@@ -43,7 +45,7 @@ export async function PATCH(
     }
 
     const updates = await request.json();
-    const allowed = ["name", "description", "plan", "subscriptionStatus", "subscriptionExpiresAt"];
+    const allowed = ["name", "description"];
     for (const key of allowed) {
       if (updates[key] !== undefined) {
         // eslint-disable-next-line @typescript-eslint/no-explicit-any

@@ -1,8 +1,13 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+
+export const dynamic = "force-dynamic";
 import { connectToDatabase } from "@/lib/mongodb";
 import { TournamentMatch } from "@/models/TournamentMatch";
+import { TournamentTeam } from "@/models/TournamentTeam";
 import { Tournament } from "@/models/Tournament";
+import { Club } from "@/models/Club";
+import Player from "@/models/Player";
 
 // POST /api/tournament-matches/[id]/start — begin the match timer
 export async function POST(
@@ -24,7 +29,33 @@ export async function POST(
       return NextResponse.json({ error: "Match has already started or is completed" }, { status: 400 });
     }
 
-    const tournament = await Tournament.findById(match.tournament);
+    // Verify caller is a club admin, manager, or team member
+    const tournamentDoc = await Tournament.findById(match.tournament).select("club timerMinutes");
+    const club = tournamentDoc ? await Club.findById(tournamentDoc.club).select("adminUser managers") : null;
+    const isClubAdmin =
+      club?.adminUser.toString() === userId ||
+      club?.managers.some((m) => m.toString() === userId);
+
+    if (!isClubAdmin) {
+      const userPlayer = await Player.findOne({ userRef: userId }).select("_id").lean();
+      const pid = userPlayer?._id.toString();
+      const [t1, t2] = await Promise.all([
+        TournamentTeam.findById(match.team1).select("players").lean(),
+        TournamentTeam.findById(match.team2).select("players").lean(),
+      ]);
+      const isOnTeam =
+        pid &&
+        (t1?.players.some((p) => p.player.toString() === pid) ||
+          t2?.players.some((p) => p.player.toString() === pid));
+      if (!isOnTeam) {
+        return NextResponse.json(
+          { error: "Only players on this match's teams or club admins may start a match" },
+          { status: 403 }
+        );
+      }
+    }
+
+    const tournament = tournamentDoc;
     const timerMinutes = tournament?.timerMinutes ?? 60;
 
     const { servingPlayerId, servingSide } = await request.json();

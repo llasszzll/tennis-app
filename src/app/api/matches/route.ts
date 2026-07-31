@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+
+export const dynamic = "force-dynamic";
 import { connectToDatabase } from "@/lib/mongodb";
 import Match from "@/models/Match";
 import Player from "@/models/Player";
@@ -31,17 +33,11 @@ export async function POST(request: Request) {
 
     const playerRecords = await Promise.all(
       playerNames.map(async (p: { name: string; side: string }) => {
-        let player = await Player.findOne({
-          fullName: p.name.trim(),
-          userRef: session.user!.id,
-        });
-
-        if (!player) {
-          player = await Player.create({
-            fullName: p.name.trim(),
-            userRef: session.user!.id,
-          });
-        }
+        const player = await Player.findOneAndUpdate(
+          { fullName: p.name.trim(), userRef: session.user!.id },
+          { $setOnInsert: { fullName: p.name.trim(), userRef: session.user!.id } },
+          { upsert: true, new: true }
+        );
 
         return {
           player: player._id,
@@ -101,9 +97,19 @@ export async function GET(request: Request) {
     const { searchParams } = new URL(request.url);
     const playerId = searchParams.get("player");
 
-    const query = playerId
-      ? { "players.player": playerId }
-      : { createdBy: session.user.id };
+    let query: object;
+    if (playerId) {
+      const ownedPlayer = await Player.findOne({
+        _id: playerId,
+        userRef: session.user.id,
+      }).select("_id").lean();
+      if (!ownedPlayer) {
+        return NextResponse.json({ error: "Player not found" }, { status: 404 });
+      }
+      query = { "players.player": playerId };
+    } else {
+      query = { createdBy: session.user.id };
+    }
 
     const matches = await Match.find(query)
       .populate("players.player", "fullName stats")

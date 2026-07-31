@@ -42,6 +42,8 @@ const TournamentTeamSchema = new Schema<ITournamentTeam>(
   { timestamps: true }
 );
 
+TournamentTeamSchema.index({ tournament: 1 });
+
 export const TournamentTeam =
   (mongoose.models.TournamentTeam as mongoose.Model<ITournamentTeam>) ||
   mongoose.model<ITournamentTeam>("TournamentTeam", TournamentTeamSchema);

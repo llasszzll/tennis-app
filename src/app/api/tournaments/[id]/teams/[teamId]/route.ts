@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+
+export const dynamic = "force-dynamic";
 import { connectToDatabase } from "@/lib/mongodb";
 import { Tournament } from "@/models/Tournament";
 import { TournamentTeam } from "@/models/TournamentTeam";

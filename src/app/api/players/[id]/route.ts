@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+
+export const dynamic = "force-dynamic";
 import { connectToDatabase } from "@/lib/mongodb";
 import Player from "@/models/Player";
 import Match from "@/models/Match";
@@ -16,7 +18,9 @@ export async function GET(
 
     await connectToDatabase();
 
-    const player = await Player.findById(params.id).lean();
+    const player = await Player.findById(params.id)
+      .select("-inviteToken -inviteEmail")
+      .lean();
     if (!player) {
       return NextResponse.json({ error: "Player not found" }, { status: 404 });
     }

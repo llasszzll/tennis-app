@@ -1,10 +1,12 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+
+export const dynamic = "force-dynamic";
 import { connectToDatabase } from "@/lib/mongodb";
 import { Club } from "@/models/Club";
 import { Tournament } from "@/models/Tournament";
-import { TournamentMatch } from "@/models/TournamentMatch";
-import { TournamentTeam } from "@/models/TournamentTeam";
+// import { TournamentMatch } from "@/models/TournamentMatch";
+// import { TournamentTeam } from "@/models/TournamentTeam";
 
 /**
  * GET /api/clubs/[id]/admin

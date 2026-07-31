@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+
+export const dynamic = "force-dynamic";
 import { sendReferralEmail } from "@/lib/email";
 import { checkRateLimit } from "@/lib/rate-limit";
 
@@ -10,12 +12,13 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    if (!checkRateLimit(`referral:${session.user.id}`, 10, 60 * 60 * 1000)) {
+    if (!(await checkRateLimit(`referral:${session.user.id}`, 10, 60 * 60 * 1000))) {
       return NextResponse.json({ error: "Too many referrals. Try again later." }, { status: 429 });
     }
 
     const { email } = await request.json();
-    if (!email?.trim() || !email.includes("@")) {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!email?.trim() || !emailRegex.test(email.trim())) {
       return NextResponse.json({ error: "A valid email is required" }, { status: 400 });
     }
 

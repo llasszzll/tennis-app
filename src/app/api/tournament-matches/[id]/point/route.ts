@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { Types } from "mongoose";
 import { auth } from "@/lib/auth";
+
+export const dynamic = "force-dynamic";
 import { connectToDatabase } from "@/lib/mongodb";
 import { TournamentMatch } from "@/models/TournamentMatch";
 import { TournamentTeam } from "@/models/TournamentTeam";
@@ -45,7 +47,13 @@ export async function POST(
       return NextResponse.json({ error: "Match is not in progress" }, { status: 400 });
     }
 
-    // ── Access control: only team members or club admins/managers may score ──
+    // ── Load both teams upfront — used for access control and participant validation ──
+    const [t1, t2] = await Promise.all([
+      TournamentTeam.findById(match.team1).select("players").lean(),
+      TournamentTeam.findById(match.team2).select("players").lean(),
+    ]);
+
+    // ─�� Access control: only team members or club admins/managers may score ──
     const tournament = await Tournament.findById(match.tournament).select("club").lean();
     const club = tournament ? await Club.findById(tournament.club).select("adminUser managers").lean() : null;
     const isClubAdmin =
@@ -55,10 +63,6 @@ export async function POST(
     if (!isClubAdmin) {
       const userPlayer = await Player.findOne({ userRef: userId }).select("_id").lean();
       const pid = userPlayer?._id.toString();
-      const [t1, t2] = await Promise.all([
-        TournamentTeam.findById(match.team1).select("players").lean(),
-        TournamentTeam.findById(match.team2).select("players").lean(),
-      ]);
       const isOnTeam =
         pid &&
         (t1?.players.some((p) => p.player.toString() === pid) ||
@@ -89,6 +93,18 @@ export async function POST(
     if (!winningPlayerId || !type) {
       return NextResponse.json(
         { error: "winningPlayerId and type are required" },
+        { status: 400 }
+      );
+    }
+
+    // ── Verify winningPlayerId is an actual participant in this match ──
+    const allMatchPlayerIds = [
+      ...(t1?.players.map((p) => p.player.toString()) ?? []),
+      ...(t2?.players.map((p) => p.player.toString()) ?? []),
+    ];
+    if (!allMatchPlayerIds.includes(winningPlayerId)) {
+      return NextResponse.json(
+        { error: "winningPlayerId is not a player in this match" },
         { status: 400 }
       );
     }

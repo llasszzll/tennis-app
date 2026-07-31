@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+
+export const dynamic = "force-dynamic";
 import { connectToDatabase } from "@/lib/mongodb";
 import Match from "@/models/Match";
 import { sendMatchScoreEmail } from "@/lib/email";
@@ -39,7 +41,7 @@ export async function POST(
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    if (!checkRateLimit(`send-score:${session.user.id}:${params.id}`, 3, 10 * 60 * 1000)) {
+    if (!(await checkRateLimit(`send-score:${session.user.id}:${params.id}`, 3, 10 * 60 * 1000))) {
       return NextResponse.json({ error: "Too many requests. Try again later." }, { status: 429 });
     }
 

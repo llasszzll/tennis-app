@@ -2,8 +2,9 @@ import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
 import { connectToDatabase } from "@/lib/mongodb";
 import { Tournament } from "@/models/Tournament";
-import { TournamentMatch } from "@/models/TournamentMatch";
 import { Club } from "@/models/Club";
+
+export const dynamic = "force-dynamic";
 
 // GET /api/tournaments/[id]
 export async function GET(

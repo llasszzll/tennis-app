@@ -1,5 +1,5 @@
 import { POST } from "@/app/api/register/route";
-import { NextResponse } from "next/server";
+// import { NextResponse } from "next/server";
 
 jest.mock("@/lib/resend", () => ({ sendInviteEmail: jest.fn().mockResolvedValue({ success: true }) }));
 jest.mock("@/lib/rate-limit", () => ({ checkRateLimit: jest.fn().mockReturnValue(true) }));

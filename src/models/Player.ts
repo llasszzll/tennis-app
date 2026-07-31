@@ -63,6 +63,9 @@ const PlayerSchema = new Schema<IPlayer>(
   { timestamps: true }
 );
 
+PlayerSchema.index({ userRef: 1 });
+PlayerSchema.index({ inviteEmail: 1 });
+
 const Player: Model<IPlayer> =
   mongoose.models.Player || mongoose.model<IPlayer>("Player", PlayerSchema);
 

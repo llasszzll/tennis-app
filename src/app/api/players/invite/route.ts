@@ -1,6 +1,8 @@
 import { NextResponse } from "next/server";
 import { randomBytes } from "crypto";
 import { auth } from "@/lib/auth";
+
+export const dynamic = "force-dynamic";
 import { connectToDatabase } from "@/lib/mongodb";
 import Player from "@/models/Player";
 import User from "@/models/User";
@@ -14,7 +16,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
 
-    if (!checkRateLimit(`invite:${session.user.id}`, 5, 60 * 60 * 1000)) {
+    if (!(await checkRateLimit(`invite:${session.user.id}`, 5, 60 * 60 * 1000))) {
       return NextResponse.json({ error: "Too many invites. Try again later." }, { status: 429 });
     }
 
@@ -22,7 +24,8 @@ export async function POST(request: Request) {
     if (!opponentName?.trim() || !opponentEmail?.trim()) {
       return NextResponse.json({ error: "Name and email are required" }, { status: 400 });
     }
-    if (!opponentEmail.includes("@")) {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(opponentEmail.trim())) {
       return NextResponse.json({ error: "Enter a valid email" }, { status: 400 });
     }
 

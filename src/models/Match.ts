@@ -128,6 +128,9 @@ const MatchSchema = new Schema<IMatch>(
   { timestamps: true }
 );
 
+MatchSchema.index({ createdBy: 1 });
+MatchSchema.index({ "players.player": 1 });
+
 const Match: Model<IMatch> =
   mongoose.models.Match || mongoose.model<IMatch>("Match", MatchSchema);
 

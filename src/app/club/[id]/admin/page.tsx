@@ -28,7 +28,12 @@ const GAME_TYPES: Record<string, string> = {
 };
 
 interface ClubMember {
-  player: { _id: string; fullName: string; inviteEmail?: string; gender?: string };
+  player: {
+    _id: string;
+    fullName: string;
+    inviteEmail?: string;
+    gender?: string;
+  };
   role: "player" | "manager";
 }
 
@@ -73,8 +78,14 @@ export default function ClubAdminPage() {
 
   const load = useCallback(async () => {
     const res = await fetch(`/api/clubs/${clubId}/admin`);
-    if (res.status === 401) { router.push("/auth/login"); return; }
-    if (res.status === 403) { router.push(`/club/${clubId}/dashboard`); return; }
+    if (res.status === 401) {
+      router.push("/auth/login");
+      return;
+    }
+    if (res.status === 403) {
+      router.push(`/club/${clubId}/dashboard`);
+      return;
+    }
     if (res.ok) {
       const d = await res.json();
       setClub(d.club);
@@ -83,22 +94,32 @@ export default function ClubAdminPage() {
     setLoading(false);
   }, [clubId, router]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => {
+    load();
+  }, [load]);
 
-  const liveMatchCount = tournaments.flatMap((t) => t.matches).filter((m) => m.status === "in_progress").length;
-  const activeTournaments = tournaments.filter((t) => t.status === "active").length;
+  const liveMatchCount = tournaments
+    .flatMap((t) => t.matches)
+    .filter((m) => m.status === "in_progress").length;
+  const activeTournaments = tournaments.filter(
+    (t) => t.status === "active",
+  ).length;
 
   function teamName(t: TMatch["team1"]) {
     return typeof t === "object" ? t.name : "TBD";
   }
 
   const statusColor: Record<string, string> = {
-    draft: "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400",
-    active: "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400",
+    draft:
+      "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400",
+    active:
+      "bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-400",
     completed: "bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400",
     scheduled: "bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400",
-    in_progress: "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400",
-    pending_confirmation: "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400",
+    in_progress:
+      "bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-400",
+    pending_confirmation:
+      "bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400",
   };
 
   if (loading) {
@@ -109,7 +130,8 @@ export default function ClubAdminPage() {
     );
   }
 
-  if (!club) return <div className="p-8 text-center text-gray-500">Access denied.</div>;
+  if (!club)
+    return <div className="p-8 text-center text-gray-500">Access denied.</div>;
 
   const qrUrl = qrMember
     ? `${typeof window !== "undefined" ? window.location.origin : ""}/score?player=${qrMember.player._id}&club=${clubId}`
@@ -118,24 +140,37 @@ export default function ClubAdminPage() {
   return (
     <div className="min-h-screen bg-gray-50 dark:bg-[#050f0a] px-4 py-8">
       <div className="mx-auto max-w-6xl space-y-8">
-
         {/* Header */}
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
             <div className="flex items-center gap-2.5">
-              <Link href={`/club/${clubId}/dashboard`} className="mr-1 text-gray-400 hover:text-tennis-500">
+              <Link
+                href={`/club/${clubId}/dashboard`}
+                className="mr-1 text-gray-400 hover:text-tennis-500"
+              >
                 <FontAwesomeIcon icon={faArrowLeft} className="h-4 w-4" />
               </Link>
-              <h1 className="text-2xl font-black text-gray-900 dark:text-white">{club.name}</h1>
-              <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase tracking-widest ${club.subscriptionStatus === "active" ? "bg-tennis-100 text-tennis-700 dark:bg-tennis-900/30 dark:text-tennis-400" : "bg-yellow-100 text-yellow-700"}`}>
-                {club.subscriptionStatus === "active" ? "Club Plan" : club.subscriptionStatus}
+              <h1 className="text-2xl font-black text-gray-900 dark:text-white">
+                {club.name}
+              </h1>
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[10px] font-black uppercase tracking-widest ${club.subscriptionStatus === "active" ? "bg-tennis-100 text-tennis-700 dark:bg-tennis-900/30 dark:text-tennis-400" : "bg-yellow-100 text-yellow-700"}`}
+              >
+                {club.subscriptionStatus === "active"
+                  ? "Club Plan"
+                  : club.subscriptionStatus}
               </span>
             </div>
-            <p className="mt-1 text-sm text-gray-500">Tournament Day · Admin View</p>
+            <p className="mt-1 text-sm text-gray-500">
+              Tournament Day · Admin View
+            </p>
           </div>
           <div className="flex items-center gap-2">
             <Link href={`/club/${clubId}/tournament/new`}>
-              <Button size="sm" className="gap-1.5 rounded-full bg-tennis-600 text-white hover:bg-tennis-700">
+              <Button
+                size="sm"
+                className="gap-1.5 rounded-full bg-tennis-600 text-white hover:bg-tennis-700"
+              >
                 <FontAwesomeIcon icon={faPlus} className="h-3.5 w-3.5" />
                 New Tournament
               </Button>
@@ -146,15 +181,40 @@ export default function ClubAdminPage() {
         {/* Stats row */}
         <div className="grid grid-cols-3 gap-4">
           {[
-            { label: "Active Tournaments", value: activeTournaments, icon: faTrophy, color: "text-tennis-500" },
-            { label: "Live Matches", value: liveMatchCount, icon: faBolt, color: "text-yellow-500" },
-            { label: "Members", value: club.members.length, icon: faUsers, color: "text-blue-500" },
+            {
+              label: "Active Tournaments",
+              value: activeTournaments,
+              icon: faTrophy,
+              color: "text-tennis-500",
+            },
+            {
+              label: "Live Matches",
+              value: liveMatchCount,
+              icon: faBolt,
+              color: "text-yellow-500",
+            },
+            {
+              label: "Members",
+              value: club.members.length,
+              icon: faUsers,
+              color: "text-blue-500",
+            },
           ].map((s) => (
-            <div key={s.label} className="rounded-2xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-[#070f0a] px-5 py-4">
-              <div className="flex items-center gap-2 text-sm text-gray-500">{s.label}</div>
+            <div
+              key={s.label}
+              className="rounded-2xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-[#070f0a] px-5 py-4"
+            >
+              <div className="flex items-center gap-2 text-sm text-gray-500">
+                {s.label}
+              </div>
               <div className="mt-1 flex items-end gap-2">
-                <span className="text-3xl font-black text-gray-900 dark:text-white">{s.value}</span>
-                <FontAwesomeIcon icon={s.icon} className={`mb-1 h-4 w-4 ${s.color}`} />
+                <span className="text-3xl font-black text-gray-900 dark:text-white">
+                  {s.value}
+                </span>
+                <FontAwesomeIcon
+                  icon={s.icon}
+                  className={`mb-1 h-4 w-4 ${s.color}`}
+                />
               </div>
             </div>
           ))}
@@ -166,38 +226,71 @@ export default function ClubAdminPage() {
             {tournaments.length === 0 && (
               <div className="rounded-2xl border border-dashed border-gray-200 dark:border-gray-700 p-8 text-center text-sm text-gray-400">
                 No tournaments yet.{" "}
-                <Link href={`/club/${clubId}/tournament/new`} className="text-tennis-500 hover:underline">Create one</Link>
+                <Link
+                  href={`/club/${clubId}/tournament/new`}
+                  className="text-tennis-500 hover:underline"
+                >
+                  Create one
+                </Link>
               </div>
             )}
             {tournaments.map((t) => (
-              <div key={t._id} className="rounded-2xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-[#070f0a] p-5">
+              <div
+                key={t._id}
+                className="rounded-2xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-[#070f0a] p-5"
+              >
                 <div className="mb-3 flex items-center justify-between">
                   <div>
-                    <Link href={`/club/${clubId}/tournament/${t._id}`} className="font-bold text-gray-900 dark:text-white hover:text-tennis-600 dark:hover:text-tennis-400">
+                    <Link
+                      href={`/club/${clubId}/tournament/${t._id}`}
+                      className="font-bold text-gray-900 dark:text-white hover:text-tennis-600 dark:hover:text-tennis-400"
+                    >
                       {t.name}
                     </Link>
-                    <p className="text-[11px] text-gray-400">{new Date(t.date).toLocaleDateString()} · {(t.gameTypes ?? []).map((g) => GAME_TYPES[g] ?? g).join(", ")}</p>
+                    <p className="text-[11px] text-gray-400">
+                      {new Date(t.date).toLocaleDateString()} ·{" "}
+                      {(t.gameTypes ?? [])
+                        .map((g) => GAME_TYPES[g] ?? g)
+                        .join(", ")}
+                    </p>
                   </div>
-                  <span className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${statusColor[t.status]}`}>{t.status}</span>
+                  <span
+                    className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold uppercase ${statusColor[t.status]}`}
+                  >
+                    {t.status}
+                  </span>
                 </div>
 
                 {t.matches.length === 0 && (
-                  <p className="text-sm text-gray-400">No matches generated yet.</p>
+                  <p className="text-sm text-gray-400">
+                    No matches generated yet.
+                  </p>
                 )}
 
                 <div className="space-y-1.5">
                   {t.matches.map((m) => (
-                    <div key={m._id} className="flex items-center justify-between rounded-xl bg-gray-50 dark:bg-[#0a1a0f] px-3 py-2.5">
+                    <div
+                      key={m._id}
+                      className="flex items-center justify-between rounded-xl bg-gray-50 dark:bg-[#0a1a0f] px-3 py-2.5"
+                    >
                       <div className="flex items-center gap-2 min-w-0">
-                        <span className="shrink-0 text-[10px] font-bold text-gray-400">R{m.round}</span>
+                        <span className="shrink-0 text-[10px] font-bold text-gray-400">
+                          R{m.round}
+                        </span>
                         {m.gameType && (
                           <span className="shrink-0 rounded bg-gray-200 dark:bg-gray-700 px-1.5 py-0.5 text-[9px] font-bold text-gray-500 dark:text-gray-400">
                             {GAME_TYPES[m.gameType] ?? m.gameType}
                           </span>
                         )}
-                        <span className="truncate text-sm font-semibold text-gray-800 dark:text-white">{teamName(m.team1)}</span>
-                        <span className="shrink-0 text-xs font-black text-tennis-600">{m.team1GamesWon}–{m.team2GamesWon}</span>
-                        <span className="truncate text-sm font-semibold text-gray-800 dark:text-white">{teamName(m.team2)}</span>
+                        <span className="truncate text-sm font-semibold text-gray-800 dark:text-white">
+                          {teamName(m.team1)}
+                        </span>
+                        <span className="shrink-0 text-xs font-black text-tennis-600">
+                          {m.team1GamesWon}–{m.team2GamesWon}
+                        </span>
+                        <span className="truncate text-sm font-semibold text-gray-800 dark:text-white">
+                          {teamName(m.team2)}
+                        </span>
                         {m.status === "in_progress" && (
                           <span className="relative flex h-2 w-2 shrink-0">
                             <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-yellow-400 opacity-75" />
@@ -206,20 +299,37 @@ export default function ClubAdminPage() {
                         )}
                         {m.status === "pending_confirmation" && (
                           <div className="flex items-center gap-0.5">
-                            <FontAwesomeIcon icon={faCheckCircle} className={`h-3 w-3 ${m.team1Confirmed ? "text-green-500" : "text-gray-300 dark:text-gray-600"}`} />
-                            <FontAwesomeIcon icon={faCheckCircle} className={`h-3 w-3 ${m.team2Confirmed ? "text-green-500" : "text-gray-300 dark:text-gray-600"}`} />
+                            <FontAwesomeIcon
+                              icon={faCheckCircle}
+                              className={`h-3 w-3 ${m.team1Confirmed ? "text-green-500" : "text-gray-300 dark:text-gray-600"}`}
+                            />
+                            <FontAwesomeIcon
+                              icon={faCheckCircle}
+                              className={`h-3 w-3 ${m.team2Confirmed ? "text-green-500" : "text-gray-300 dark:text-gray-600"}`}
+                            />
                           </div>
                         )}
                       </div>
                       <div className="ml-2 flex items-center gap-2 shrink-0">
                         {m.status === "completed" ? (
-                          <FontAwesomeIcon icon={faCheckCircle} className="h-4 w-4 text-green-500" />
+                          <FontAwesomeIcon
+                            icon={faCheckCircle}
+                            className="h-4 w-4 text-green-500"
+                          />
                         ) : m.status === "in_progress" ? (
-                          <FontAwesomeIcon icon={faHourglassHalf} className="h-4 w-4 animate-pulse text-yellow-500" />
+                          <FontAwesomeIcon
+                            icon={faHourglassHalf}
+                            className="h-4 w-4 animate-pulse text-yellow-500"
+                          />
                         ) : null}
                         {m.status !== "completed" && (
-                          <Link href={`/club/${clubId}/tournament/${t._id}/match/${m._id}`}>
-                            <Button size="sm" className="h-7 rounded-lg bg-tennis-600 px-2.5 text-[11px] font-bold text-white hover:bg-tennis-700">
+                          <Link
+                            href={`/club/${clubId}/tournament/${t._id}/match/${m._id}`}
+                          >
+                            <Button
+                              size="sm"
+                              className="h-7 rounded-lg bg-tennis-600 px-2.5 text-[11px] font-bold text-white hover:bg-tennis-700"
+                            >
                               Score
                             </Button>
                           </Link>
@@ -235,19 +345,40 @@ export default function ClubAdminPage() {
           {/* Members + QR */}
           <div className="rounded-2xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-[#070f0a] p-5">
             <div className="mb-4 flex items-center gap-2">
-              <FontAwesomeIcon icon={faUsers} className="h-4 w-4 text-tennis-500" />
-              <h2 className="font-bold text-gray-900 dark:text-white">Members</h2>
+              <FontAwesomeIcon
+                icon={faUsers}
+                className="h-4 w-4 text-tennis-500"
+              />
+              <h2 className="font-bold text-gray-900 dark:text-white">
+                Members
+              </h2>
             </div>
             <div className="space-y-2">
-              {club.members.length === 0 && <p className="text-sm text-gray-400">No members yet.</p>}
+              {club.members.length === 0 && (
+                <p className="text-sm text-gray-400">No members yet.</p>
+              )}
               {club.members.map((m) => (
-                <div key={m.player._id} className="flex items-center justify-between rounded-xl bg-gray-50 dark:bg-[#0a1a0f] px-3 py-2">
+                <div
+                  key={m.player._id}
+                  className="flex items-center justify-between rounded-xl bg-gray-50 dark:bg-[#0a1a0f] px-3 py-2"
+                >
                   <div className="min-w-0">
                     <div className="flex items-center gap-1.5">
-                      {m.role === "manager" && <FontAwesomeIcon icon={faCrown} className="h-3 w-3 shrink-0 text-yellow-500" />}
-                      <p className="truncate text-sm font-semibold text-gray-800 dark:text-white">{m.player.fullName}</p>
+                      {m.role === "manager" && (
+                        <FontAwesomeIcon
+                          icon={faCrown}
+                          className="h-3 w-3 shrink-0 text-yellow-500"
+                        />
+                      )}
+                      <p className="truncate text-sm font-semibold text-gray-800 dark:text-white">
+                        {m.player.fullName}
+                      </p>
                     </div>
-                    {m.player.gender && <p className="text-[10px] text-gray-400 capitalize">{m.player.gender}</p>}
+                    {m.player.gender && (
+                      <p className="text-[10px] text-gray-400 capitalize">
+                        {m.player.gender}
+                      </p>
+                    )}
                   </div>
                   <button
                     onClick={() => setQrMember(m)}
@@ -260,7 +391,8 @@ export default function ClubAdminPage() {
               ))}
             </div>
             <p className="mt-3 text-[10px] text-gray-400">
-              Scan a member's QR code to jump directly to their active match.
+              Scan a member&apos;s QR code to jump directly to their active
+              match.
             </p>
           </div>
         </div>
@@ -282,15 +414,19 @@ export default function ClubAdminPage() {
             >
               <FontAwesomeIcon icon={faXmark} className="h-5 w-5" />
             </button>
-            <p className="mb-1 text-center text-xs font-bold uppercase tracking-widest text-gray-400">Scan to Score</p>
-            <p className="mb-5 text-center text-lg font-black text-gray-900 dark:text-white">{qrMember.player.fullName}</p>
+            <p className="mb-1 text-center text-xs font-bold uppercase tracking-widest text-gray-400">
+              Scan to Score
+            </p>
+            <p className="mb-5 text-center text-lg font-black text-gray-900 dark:text-white">
+              {qrMember.player.fullName}
+            </p>
             <div className="flex justify-center">
               <div className="rounded-xl bg-white p-3 shadow-inner">
                 <QRCodeSVG value={qrUrl} size={200} level="M" />
               </div>
             </div>
             <p className="mt-4 text-center text-[11px] text-gray-400">
-              Scan with any phone camera to open this player's active match
+              Scan with any phone camera to open this player&apos;s active match
             </p>
           </div>
         </div>

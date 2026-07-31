@@ -1,5 +1,7 @@
 import { NextResponse } from "next/server";
 import { auth } from "@/lib/auth";
+
+export const dynamic = "force-dynamic";
 import { connectToDatabase } from "@/lib/mongodb";
 import { TournamentMatch } from "@/models/TournamentMatch";
 import { TournamentTeam } from "@/models/TournamentTeam";
@@ -127,24 +129,25 @@ export async function POST(
     // Send invite emails to unlinked players after match completes
     if (bothConfirmed) {
       try {
-        const [t1, t2] = await Promise.all([
+        const [ct1, ct2] = await Promise.all([
           TournamentTeam.findById(match.team1).populate("players.player").lean(),
           TournamentTeam.findById(match.team2).populate("players.player").lean(),
         ]);
-        const allPlayers = [
-          ...(t1?.players ?? []),
-          ...(t2?.players ?? []),
-        ];
-        for (const tp of allPlayers) {
-          const player = await Player.findById(
-            typeof tp.player === "object" ? (tp.player as unknown as { _id: string })._id : (tp.player as unknown as string)
-          ).select("inviteEmail inviteToken inviteAccepted userRef").lean();
+        const allTeamPlayers = [...(ct1?.players ?? []), ...(ct2?.players ?? [])];
+        for (const tp of allTeamPlayers) {
+          // player is already populated — no additional DB call needed
+          const player = tp.player as unknown as {
+            inviteEmail?: string;
+            inviteToken?: string;
+            inviteAccepted?: boolean;
+            userRef?: unknown;
+          };
           if (player?.inviteEmail && player.inviteToken && !player.inviteAccepted && !player.userRef) {
-            await sendInviteEmail({
+            sendInviteEmail({
               to: player.inviteEmail,
               inviterName: "TennisScore",
               inviteToken: player.inviteToken,
-            });
+            }).catch(() => {});
           }
         }
       } catch (e) {
